@@ -1,6 +1,7 @@
 import { deriveUnitPrice } from "./parse";
+import { relevance } from "./relevance";
 import { STORES } from "./stores";
-import type { Product } from "./types";
+import type { ParsedProduct } from "./types";
 import type { SearchResponse, StoreResult } from "./types";
 
 const TIMEOUT_MS = 10_000;
@@ -21,7 +22,9 @@ export async function searchAllStores(rawQuery: string): Promise<SearchResponse>
   const results: StoreResult[] = await Promise.all(
     STORES.map(async (store) => {
       try {
-        const products = (await store.search(query, AbortSignal.timeout(TIMEOUT_MS))).map(withUnitPrice);
+        const products = (await store.search(query, AbortSignal.timeout(TIMEOUT_MS)))
+          .map(withUnitPrice)
+          .map((p) => ({ ...p, relevance: relevance(query, p.name, p.brand) }));
         return { store: store.id, storeName: store.name, products };
       } catch (err) {
         const message =
@@ -42,7 +45,7 @@ export async function searchAllStores(rawQuery: string): Promise<SearchResponse>
 }
 
 /** Fills in a unit price from the pack size or product name when the store doesn't show one. */
-function withUnitPrice(p: Product): Product {
+function withUnitPrice(p: ParsedProduct): ParsedProduct {
   if (p.unitPrice) return p;
   const unitPrice = deriveUnitPrice(p.price, p.quantity, p.name);
   return unitPrice ? { ...p, unitPrice } : p;

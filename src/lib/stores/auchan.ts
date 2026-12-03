@@ -1,14 +1,14 @@
 import * as cheerio from "cheerio";
-import type { Product } from "../types";
+import type { ParsedProduct } from "../types";
 import { absoluteUrl, cleanText, parsePrice, parseUnitPrice, titleCaseIfLower } from "../parse";
 import { fetchSearchGrid } from "./sfcc";
 
 const BASE = "https://www.auchan.pt";
 const GRID = `${BASE}/on/demandware.store/Sites-AuchanPT-Site/pt_PT/Search-UpdateGrid`;
 
-export function parseAuchan(html: string): Product[] {
+export function parseAuchan(html: string): ParsedProduct[] {
   const $ = cheerio.load(html);
-  const products: Product[] = [];
+  const products: ParsedProduct[] = [];
   $("div.product[data-pid]").each((_, el) => {
     const tile = $(el);
     const id = tile.attr("data-pid")!;

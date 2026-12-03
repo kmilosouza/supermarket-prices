@@ -20,6 +20,8 @@ export interface Product {
   quantity?: string;
   imageUrl?: string;
   url: string;
+  /** How well the product matches the search, 0..1 (+0.1 phrase bonus). >= 1 means all terms matched. */
+  relevance: number;
 }
 
 export interface StoreResult {
@@ -33,3 +35,6 @@ export interface SearchResponse {
   query: string;
   results: StoreResult[];
 }
+
+/** What a store parser returns; relevance is added by the search service. */
+export type ParsedProduct = Omit<Product, "relevance">;

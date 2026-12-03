@@ -1,4 +1,4 @@
-import type { Product, StoreId } from "../types";
+import type { ParsedProduct, StoreId } from "../types";
 import { searchAuchan } from "./auchan";
 import { searchContinente } from "./continente";
 import { searchPingoDoce } from "./pingodoce";
@@ -6,7 +6,7 @@ import { searchPingoDoce } from "./pingodoce";
 export interface StoreAdapter {
   id: StoreId;
   name: string;
-  search: (query: string, signal?: AbortSignal) => Promise<Product[]>;
+  search: (query: string, signal?: AbortSignal) => Promise<ParsedProduct[]>;
 }
 
 /** To add a supermarket, write an adapter and register it here. */

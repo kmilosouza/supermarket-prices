@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { isFullMatch } from "@/lib/relevance";
 import type { Product, SearchResponse, StoreId } from "@/lib/types";
 
 const STORE_STYLE: Record<StoreId, { label: string; badge: string }> = {
@@ -9,7 +10,7 @@ const STORE_STYLE: Record<StoreId, { label: string; badge: string }> = {
   auchan: { label: "Auchan", badge: "bg-rose-500 text-white" },
 };
 
-type SortKey = "price" | "unit" | "store";
+type SortKey = "relevance" | "price" | "unit" | "store";
 
 const eur = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
 
@@ -18,7 +19,8 @@ export default function SearchApp() {
   const [data, setData] = useState<SearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sort, setSort] = useState<SortKey>("price");
+  const [sort, setSort] = useState<SortKey>("relevance");
+  const [showPartial, setShowPartial] = useState(false);
   const [hidden, setHidden] = useState<Set<StoreId>>(new Set());
 
   async function onSearch(e: React.FormEvent) {
@@ -32,6 +34,7 @@ export default function SearchApp() {
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? "Erro na pesquisa");
       setData(body);
+      setShowPartial(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro na pesquisa");
     } finally {
@@ -39,18 +42,27 @@ export default function SearchApp() {
     }
   }
 
+  const partialCount = useMemo(
+    () => (data ? data.results.flatMap((r) => r.products).filter((p) => !isFullMatch(p.relevance)).length : 0),
+    [data],
+  );
+
   const products = useMemo(() => {
     if (!data) return [];
-    const all = data.results.flatMap((r) => r.products).filter((p) => !hidden.has(p.store));
+    const all = data.results
+      .flatMap((r) => r.products)
+      .filter((p) => !hidden.has(p.store) && (showPartial || isFullMatch(p.relevance)));
     const unitVal = (p: Product) => p.unitPrice?.value ?? Number.POSITIVE_INFINITY;
     return all.sort((a, b) =>
-      sort === "price"
+      sort === "relevance"
+        ? b.relevance - a.relevance || a.price - b.price
+        : sort === "price"
         ? a.price - b.price
         : sort === "unit"
           ? (a.unitPrice?.unit ?? "~").localeCompare(b.unitPrice?.unit ?? "~") || unitVal(a) - unitVal(b)
           : a.store.localeCompare(b.store) || a.price - b.price,
     );
-  }, [data, sort, hidden]);
+  }, [data, sort, hidden, showPartial]);
 
   function toggleStore(id: StoreId) {
     setHidden((prev) => {
@@ -105,7 +117,7 @@ export default function SearchApp() {
                     off ? "bg-neutral-200 text-neutral-500 line-through dark:bg-neutral-800" : style.badge
                   }`}
                 >
-                  {style.label} · {r.error ? "erro" : r.products.length}
+                  {style.label} · {r.error ? "erro" : r.products.filter((p) => isFullMatch(p.relevance)).length}
                 </button>
               );
             })}
@@ -116,6 +128,7 @@ export default function SearchApp() {
                 onChange={(e) => setSort(e.target.value as SortKey)}
                 className="rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700"
               >
+                <option value="relevance">Relevância</option>
                 <option value="price">Preço</option>
                 <option value="unit">Preço por unidade (€/kg, €/L)</option>
                 <option value="store">Supermercado</option>
@@ -124,13 +137,28 @@ export default function SearchApp() {
           </div>
 
           {products.length === 0 ? (
-            <p className="text-neutral-500">Nenhum produto encontrado para “{data.query}”.</p>
+            <p className="text-neutral-500">
+              {partialCount > 0 && !showPartial
+                ? `Nenhum produto contém todas as palavras de “${data.query}”.`
+                : `Nenhum produto encontrado para “${data.query}”.`}
+            </p>
           ) : (
             <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {products.map((p) => (
                 <ProductCard key={`${p.store}-${p.id}`} p={p} />
               ))}
             </ul>
+          )}
+
+          {partialCount > 0 && (
+            <button
+              onClick={() => setShowPartial((v) => !v)}
+              className="mt-6 text-sm text-neutral-500 underline underline-offset-4 hover:text-neutral-900 dark:hover:text-neutral-100"
+            >
+              {showPartial
+                ? "Mostrar apenas resultados exatos"
+                : `Mostrar ${partialCount} resultado${partialCount > 1 ? "s" : ""} parcia${partialCount > 1 ? "is" : "l"} (não contêm todas as palavras pesquisadas)`}
+            </button>
           )}
         </section>
       )}
@@ -140,8 +168,12 @@ export default function SearchApp() {
 
 function ProductCard({ p }: { p: Product }) {
   const style = STORE_STYLE[p.store];
+  const partial = !isFullMatch(p.relevance);
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800">
+    <li
+      className={`flex flex-col overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-800 ${partial ? "opacity-60" : ""}`}
+      title={partial ? "Resultado parcial" : undefined}
+    >
       <a href={p.url} target="_blank" rel="noopener noreferrer" className="flex flex-1 flex-col p-3 hover:bg-neutral-50 dark:hover:bg-neutral-900">
         <div className="relative mb-3 flex aspect-square items-center justify-center rounded-lg bg-white">
           {p.imageUrl ? (

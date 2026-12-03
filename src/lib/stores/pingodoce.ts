@@ -1,14 +1,14 @@
 import * as cheerio from "cheerio";
-import type { Product } from "../types";
+import type { ParsedProduct } from "../types";
 import { absoluteUrl, cleanText, parsePrice, parseUnitPrice } from "../parse";
 import { fetchSearchGrid } from "./sfcc";
 
 const BASE = "https://www.pingodoce.pt";
 const GRID = `${BASE}/on/demandware.store/Sites-pingo-doce-Site/default/Search-UpdateGrid`;
 
-export function parsePingoDoce(html: string): Product[] {
+export function parsePingoDoce(html: string): ParsedProduct[] {
   const $ = cheerio.load(html);
-  const products: Product[] = [];
+  const products: ParsedProduct[] = [];
   $("div.product[data-pid]").each((_, el) => {
     const tile = $(el);
     const id = tile.attr("data-pid")!;
