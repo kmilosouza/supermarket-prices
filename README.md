@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Supermarket price comparison (Portugal)
 
-## Getting Started
+Search a product and compare prices across **Continente**, **Pingo Doce** and **Auchan** in real time.
 
-First, run the development server:
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm test         # parser tests against saved store responses
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+API: `GET /api/search?q=leite` returns `{ query, results: [{ store, storeName, products, error? }] }`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+All three stores run on Salesforce Commerce Cloud, which exposes a `Search-UpdateGrid` endpoint returning product tiles as HTML.
 
-## Learn More
+```
+src/lib/stores/sfcc.ts          shared fetcher for the Search-UpdateGrid endpoint
+src/lib/stores/<store>.ts       HTML parser per store -> Product[]
+src/lib/stores/index.ts         store registry (add new supermarkets here)
+src/lib/search.ts               parallel search, 10 s timeout per store, 10 min in-memory cache
+src/lib/parse.ts                price / unit price / pack size parsing
+src/app/api/search/route.ts     API route
+src/components/SearchApp.tsx    search UI
+test/fixtures/                  real store responses used by the tests
+```
 
-To learn more about Next.js, take a look at the following resources:
+If a store fails or times out, the others still return results, and that store shows "erro" in the UI.
+When a store doesn't show a unit price, it is derived from the pack size or product name (e.g. "750 Ml").
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Store markup can change without notice. When a store stops returning products, save a fresh
+  response into `test/fixtures/`, then update that store's parser and tests.
+- Check each store's terms of use before deploying publicly, and keep request volume low
+  (the cache helps with that).
 
-## Deploy on Vercel
+## Roadmap
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **Crawl + database**: scheduled jobs store prices (e.g. Postgres) to enable price history and faster search.
+2. **Product matching**: group the same product across stores (by EAN or name/size similarity).
+3. **More stores**: Intermarché, Lidl, Minipreço…
+4. **Phase 2 – selling products**: auth, cart, checkout.
