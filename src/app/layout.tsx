@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Comparador de preços de supermercados",
-  description: "Compare preços de produtos no Continente, Pingo Doce e Auchan",
+  description: "Compare preços de produtos no Continente, Pingo Doce, Auchan e Lidl",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

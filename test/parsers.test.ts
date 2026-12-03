@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseAuchan } from "../src/lib/stores/auchan";
 import { parseContinente } from "../src/lib/stores/continente";
 import { parsePingoDoce } from "../src/lib/stores/pingodoce";
+import { parseLidl, parseLidlBasePrice } from "../src/lib/stores/lidl";
 import { deriveUnitPrice, parsePrice, parseSize, parseUnitPrice } from "../src/lib/parse";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8");
@@ -85,5 +86,41 @@ describe("store parsers (search: leite)", () => {
     });
     const promo = p.find((x) => x.listPrice);
     expect(promo).toMatchObject({ price: 0.9, listPrice: 1 });
+  });
+});
+
+describe("Lidl (search: leite)", () => {
+  const json = JSON.parse(fixture("lidl.json"));
+  // Fixture captured 2026-12-03; pin "now" so date-window filtering is deterministic.
+  const now = Date.UTC(2026, 11, 3);
+
+  it("parses leaflet products with availability", () => {
+    const p = parseLidl(json, now);
+    expect(p.length).toBeGreaterThan(0);
+    expect(p[0]).toMatchObject({
+      store: "lidl",
+      id: "11519236",
+      name: "GRESSO Leite Meio-gordo",
+      brand: "GRESSO",
+      price: 6.64,
+      listPrice: 7.28,
+      unitPrice: { value: 0.83, unit: "L" },
+      quantity: "Pack 8x1 L",
+      url: "https://www.lidl.pt/p/gresso-leite-meio-gordo/p11519236",
+      availability: "Disponível na loja 30.11. - 06.12.",
+    });
+    expect(p.every((x) => x.price > 0)).toBe(true);
+  });
+
+  it("drops offers that already ended, keeps permanent in-store products", () => {
+    const later = parseLidl(json, Date.UTC(2030, 0, 1));
+    expect(later.length).toBeLessThan(parseLidl(json, now).length);
+    expect(later.every((x) => x.availability === "Em loja")).toBe(true);
+  });
+
+  it("normalizes base prices to per kg/L", () => {
+    expect(parseLidlBasePrice("1 L = 0,83")).toEqual({ value: 0.83, unit: "L" });
+    expect(parseLidlBasePrice("100 g = 0,59")).toEqual({ value: 5.9, unit: "kg" });
+    expect(parseLidlBasePrice(undefined)).toBeUndefined();
   });
 });

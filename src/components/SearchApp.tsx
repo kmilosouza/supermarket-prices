@@ -8,6 +8,7 @@ const STORE_STYLE: Record<StoreId, { label: string; badge: string }> = {
   continente: { label: "Continente", badge: "bg-red-600 text-white" },
   pingodoce: { label: "Pingo Doce", badge: "bg-green-700 text-white" },
   auchan: { label: "Auchan", badge: "bg-rose-500 text-white" },
+  lidl: { label: "Lidl", badge: "bg-blue-700 text-yellow-300" },
 };
 
 type SortKey = "relevance" | "price" | "unit" | "store";
@@ -78,7 +79,7 @@ export default function SearchApp() {
       <header className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight">Comparador de preços</h1>
         <p className="mt-1 text-sm text-neutral-500">
-          Pesquise um produto e compare preços no Continente, Pingo Doce e Auchan.
+          Pesquise um produto e compare preços no Continente, Pingo Doce, Auchan e Lidl.
         </p>
       </header>
 
@@ -199,6 +200,9 @@ function ProductCard({ p }: { p: Product }) {
             <p className="text-xs text-neutral-500">
               {eur.format(p.unitPrice.value)}/{p.unitPrice.unit}
             </p>
+          )}
+          {p.availability && (
+            <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{p.availability}</p>
           )}
         </div>
       </a>

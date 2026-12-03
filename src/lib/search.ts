@@ -1,47 +1,51 @@
 import { deriveUnitPrice } from "./parse";
 import { relevance } from "./relevance";
-import { STORES } from "./stores";
-import type { ParsedProduct } from "./types";
-import type { SearchResponse, StoreResult } from "./types";
+import { STORES, type StoreAdapter } from "./stores";
+import type { ParsedProduct, SearchResponse, StoreResult } from "./types";
 
 const TIMEOUT_MS = 10_000;
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const CACHE_MAX = 500;
+const DEFAULT_CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_MAX = 2000;
 
-const cache = new Map<string, { at: number; data: SearchResponse }>();
+/** Per-store cache, so one failing store doesn't force re-querying the others. */
+const cache = new Map<string, { expires: number; products: ParsedProduct[] }>();
 
 export function normalizeQuery(q: string): string {
   return q.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+async function searchStore(store: StoreAdapter, query: string): Promise<ParsedProduct[]> {
+  const key = `${store.id}:${query}`;
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.products;
+
+  const products = (await store.search(query, AbortSignal.timeout(TIMEOUT_MS))).map(withUnitPrice);
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+  cache.set(key, { expires: Date.now() + (store.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS), products });
+  return products;
+}
+
 export async function searchAllStores(rawQuery: string): Promise<SearchResponse> {
   const query = normalizeQuery(rawQuery);
-  const hit = cache.get(query);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.data;
 
   const results: StoreResult[] = await Promise.all(
     STORES.map(async (store) => {
       try {
-        const products = (await store.search(query, AbortSignal.timeout(TIMEOUT_MS)))
-          .map(withUnitPrice)
-          .map((p) => ({ ...p, relevance: relevance(query, p.name, p.brand) }));
+        const products = (await searchStore(store, query)).map((p) => ({
+          ...p,
+          relevance: relevance(query, p.name, p.brand),
+        }));
         return { store: store.id, storeName: store.name, products };
       } catch (err) {
         const message =
           err instanceof Error && err.name === "TimeoutError" ? "Timed out" : err instanceof Error ? err.message : "Failed";
-        console.error(`[search] ${store.id} failed for "${query}":`, err);
+        console.error(`[search] ${store.id} failed for "${query}":`, message);
         return { store: store.id, storeName: store.name, products: [], error: message };
       }
     }),
   );
 
-  const data: SearchResponse = { query, results };
-  // Only cache when every store answered, so a transient failure is retried next time.
-  if (results.every((r) => !r.error)) {
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-    cache.set(query, { at: Date.now(), data });
-  }
-  return data;
+  return { query, results };
 }
 
 /** Fills in a unit price from the pack size or product name when the store doesn't show one. */

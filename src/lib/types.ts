@@ -1,4 +1,4 @@
-export type StoreId = "continente" | "auchan" | "pingodoce";
+export type StoreId = "continente" | "auchan" | "pingodoce" | "lidl";
 
 export interface UnitPrice {
   value: number;
@@ -20,6 +20,8 @@ export interface Product {
   quantity?: string;
   imageUrl?: string;
   url: string;
+  /** Limited availability, e.g. Lidl leaflet offers: "Disponível na loja 30.11. - 06.12.". */
+  availability?: string;
   /** How well the product matches the search, 0..1 (+0.1 phrase bonus). >= 1 means all terms matched. */
   relevance: number;
 }
