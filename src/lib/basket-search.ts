@@ -1,4 +1,4 @@
-import { BASKET_ITEMS, buildBasket, type BasketResult } from "./basket";
+import { BASKET_ITEMS, buildBasket, type BasketItem, type BasketResult } from "./basket";
 import { searchAllStores } from "./search";
 import { STORES } from "./stores";
 import type { Product, StoreId } from "./types";
@@ -13,15 +13,16 @@ const CACHE_TTL_MS = 30 * 60 * 1000;
 let cached: { at: number; result: BasketResult } | null = null;
 let inFlight: Promise<BasketResult> | null = null;
 
-async function build(): Promise<BasketResult> {
-  const productsPerItem: Product[][] = new Array(BASKET_ITEMS.length);
+/** Searches every item in every store (Lidl excluded) and compares the combined basket with each store's. */
+export async function priceItems(items: BasketItem[]): Promise<BasketResult> {
+  const productsPerItem: Product[][] = new Array(items.length);
   const failed = new Set<StoreId>();
   let next = 0;
 
   async function worker() {
-    while (next < BASKET_ITEMS.length) {
+    while (next < items.length) {
       const i = next++;
-      const { results } = await searchAllStores(BASKET_ITEMS[i].query);
+      const { results } = await searchAllStores(items[i].query);
       const ours = results.filter((r) => inBasket.has(r.store));
       for (const r of ours) if (r.error) failed.add(r.store);
       productsPerItem[i] = ours.flatMap((r) => r.products);
@@ -30,7 +31,7 @@ async function build(): Promise<BasketResult> {
 
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   return buildBasket(
-    BASKET_ITEMS,
+    items,
     productsPerItem,
     BASKET_STORES.map((s) => ({ id: s.id, name: s.name, unavailable: failed.has(s.id) })),
   );
@@ -39,7 +40,7 @@ async function build(): Promise<BasketResult> {
 /** Cheapest cabaz básico, combined and per store. Cached for 30 min; concurrent calls share one build. */
 export async function getBasket(): Promise<BasketResult> {
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.result;
-  inFlight ??= build()
+  inFlight ??= priceItems(BASKET_ITEMS)
     .then((result) => {
       // Don't keep a result that was affected by a store outage.
       if (result.unavailableStores.length === 0) cached = { at: Date.now(), result };

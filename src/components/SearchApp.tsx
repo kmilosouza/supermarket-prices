@@ -6,7 +6,9 @@ import { isFullMatch } from "@/lib/relevance";
 import { DEFAULT_DIR, sortProducts, type SortDir, type SortKey } from "@/lib/sort";
 import type { Product, SearchResponse, StoreId } from "@/lib/types";
 import { BasketPanel, useBasket } from "./BasketPanel";
-import { AlertIcon, ArrowDownIcon, ArrowUpIcon, BasketIcon, ListIcon, ScaleIcon, SearchIcon, TagIcon } from "./icons";
+import { ListPanel } from "./ListPanel";
+import { entryKey, useShoppingList } from "./shopping-list";
+import { AlertIcon, ArrowDownIcon, ArrowUpIcon, BasketIcon, CheckIcon, ListIcon, ScaleIcon, SearchIcon, TagIcon } from "./icons";
 import { ProductCard, ProductCardSkeleton, type Highlight } from "./ProductCard";
 import { SearchForm } from "./SearchForm";
 import { APP_NAME, eur, STORE_ORDER, STORE_STYLE } from "./stores";
@@ -31,6 +33,8 @@ export default function SearchApp() {
   const [hidden, setHidden] = useState<Set<StoreId>>(new Set());
   const [basketOpen, setBasketOpen] = useState(false);
   const basket = useBasket();
+  const [listOpen, setListOpen] = useState(false);
+  const list = useShoppingList();
 
   function openBasket() {
     basket.load();
@@ -91,6 +95,8 @@ export default function SearchApp() {
   }
 
   const showHero = !data && !loading;
+  /** The query of the results on screen (what "+" adds to the list). */
+  const searched = data?.query ?? "";
 
   return (
     <div className="flex min-h-full flex-1 flex-col bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
@@ -111,18 +117,30 @@ export default function SearchApp() {
             onClick={openBasket}
             className="ml-auto flex shrink-0 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900"
           >
-            <ListIcon className="h-4 w-4" />
+            <BasketIcon className="h-4 w-4" />
             <span className="hidden sm:inline">Cabaz Básico</span>
             <span className="sm:hidden">Cabaz</span>
+          </button>
+          <button
+            onClick={() => setListOpen(true)}
+            aria-label={`A minha lista (${list.items.length} produtos)`}
+            className="flex shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+          >
+            <ListIcon className="h-4 w-4" />
+            <span className="hidden sm:inline">A minha lista</span>
+            {list.items.length > 0 && (
+              <span className="rounded-full bg-white/25 px-1.5 text-xs font-bold tabular-nums">{list.items.length}</span>
+            )}
           </button>
         </div>
       </header>
 
       <BasketPanel open={basketOpen} onClose={() => setBasketOpen(false)} basket={basket} />
+      <ListPanel open={listOpen} onClose={() => setListOpen(false)} list={list} />
 
       <main className="flex-1">
         {showHero ? (
-          <Hero query={query} setQuery={setQuery} onSearch={runSearch} loading={loading} error={error} onOpenBasket={openBasket} />
+          <Hero query={query} setQuery={setQuery} onSearch={runSearch} loading={loading} error={error} onOpenBasket={openBasket} onOpenList={() => setListOpen(true)} />
         ) : (
           <div className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
             {/* Title + best deals */}
@@ -260,7 +278,13 @@ export default function SearchApp() {
               ) : (
                 <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   {products.map((p) => (
-                    <ProductCard key={`${p.store}-${p.id}`} p={p} highlights={highlightsFor(p)} />
+                    <ProductCard
+                      key={`${p.store}-${p.id}`}
+                      p={p}
+                      highlights={highlightsFor(p)}
+                      inList={list.has(entryKey(searched, p))}
+                      onAdd={list.full && !list.has(entryKey(searched, p)) ? undefined : () => list.add(searched, p)}
+                    />
                   ))}
                 </ul>
               )}
@@ -297,6 +321,7 @@ function Hero({
   loading,
   error,
   onOpenBasket,
+  onOpenList,
 }: {
   query: string;
   setQuery: (q: string) => void;
@@ -304,6 +329,7 @@ function Hero({
   loading: boolean;
   error: string | null;
   onOpenBasket: () => void;
+  onOpenList: () => void;
 }) {
   return (
     <section className="relative overflow-hidden">
@@ -337,12 +363,13 @@ function Hero({
           ))}
         </div>
 
+        <div className="mt-10 grid w-full gap-3 md:grid-cols-2">
         <button
           onClick={onOpenBasket}
-          className="group mt-10 flex w-full max-w-xl items-center gap-4 rounded-2xl border border-emerald-200 bg-white/90 p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-emerald-900 dark:bg-stone-900/90 dark:hover:border-emerald-700"
+          className="group flex w-full items-center gap-4 rounded-2xl border border-emerald-200 bg-white/90 p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-emerald-900 dark:bg-stone-900/90 dark:hover:border-emerald-700"
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-            <ListIcon className="h-6 w-6" />
+            <BasketIcon className="h-6 w-6" />
           </span>
           <span className="flex-1">
             <span className="block font-semibold">Cabaz Básico</span>
@@ -354,6 +381,24 @@ function Hero({
             →
           </span>
         </button>
+        <button
+          onClick={onOpenList}
+          className="group flex w-full items-center gap-4 rounded-2xl border border-emerald-200 bg-white/90 p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-emerald-900 dark:bg-stone-900/90 dark:hover:border-emerald-700"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-stone-900 text-white dark:bg-stone-700">
+            <CheckIcon className="h-6 w-6" />
+          </span>
+          <span className="flex-1">
+            <span className="block font-semibold">A minha lista</span>
+            <span className="block text-sm text-stone-500 dark:text-stone-400">
+              Escolha os seus produtos e veja quanto custam em cada supermercado e a combinar
+            </span>
+          </span>
+          <span className="text-emerald-600 transition group-hover:translate-x-1" aria-hidden="true">
+            →
+          </span>
+        </button>
+        </div>
 
         <div className="mt-14 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-stone-500">
           <span>Pesquisamos em</span>

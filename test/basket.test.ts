@@ -17,7 +17,7 @@ const p = (name: string, over: Partial<Product> = {}): Product => ({
 describe("cabaz básico items", () => {
   it("has unique ids and valid size ranges", () => {
     expect(new Set(BASKET_ITEMS.map((i) => i.id)).size).toBe(BASKET_ITEMS.length);
-    for (const i of BASKET_ITEMS) expect(i.size.min).toBeLessThanOrEqual(i.size.max);
+    for (const i of BASKET_ITEMS) expect(i.size!.min).toBeLessThanOrEqual(i.size!.max);
   });
 });
 
@@ -85,7 +85,7 @@ describe("pickCheapest", () => {
   });
 
   it("reports items that were not found", () => {
-    expect(pickCheapest(arroz, [p("Massa Esparguete 500g")])).toEqual({ item: { id: "arroz", label: arroz.label }, product: undefined, compared: 0 });
+    expect(pickCheapest(arroz, [p("Massa Esparguete 500g")])).toEqual({ item: { id: "arroz", label: arroz.label }, qty: 1, product: undefined, compared: 0 });
   });
 });
 

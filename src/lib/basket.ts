@@ -13,12 +13,16 @@ export interface BasketItem {
   label: string;
   /** What we send to each store's search. */
   query: string;
-  /** Every one of these words must appear in the product name. */
+  /** Every one of these words must appear in the product name (or brand, with `matchBrand`). */
   include: string[];
   /** Products containing any of these words are rejected (e.g. "integral" for white rice). */
   exclude?: string[];
-  /** Accepted pack size, in kg or L. */
-  size: { min: number; max: number; unit: "kg" | "L" };
+  /** Accepted pack size, in kg or L. Without it, any size (or none) is accepted. */
+  size?: { min: number; max: number; unit: "kg" | "L" };
+  /** Also look for the include words in the brand (user lists: "leite ninho", "café pilão"). */
+  matchBrand?: boolean;
+  /** How many units are bought; prices are multiplied by it in the totals. Default 1. */
+  qty?: number;
 }
 
 export const BASKET_ITEMS: BasketItem[] = [
@@ -132,14 +136,15 @@ export function productSize(p: Pick<Product, "name" | "url" | "quantity">) {
   );
 }
 
-// Matched against the name only: a brand name must not make an unrelated product count as the item.
-const hasAll = (words: string[], p: Product) => relevance(words.join(" "), p.name) >= 1;
+// Basket items match the name only: a brand like "Café do Ponto" must not make a cornmeal count as coffee.
+const hasAll = (words: string[], p: Product, brand?: string) => relevance(words.join(" "), p.name, brand) >= 1;
 const hasAny = (words: string[], p: Product) => words.some((w) => relevance(w, p.name) >= 1);
 
 /** Whether a product really is this basket item in an accepted pack size. */
 export function matchesItem(item: BasketItem, p: Product): boolean {
-  if (!hasAll(item.include, p)) return false;
+  if (!hasAll(item.include, p, item.matchBrand ? p.brand : undefined)) return false;
   if (item.exclude && hasAny(item.exclude, p)) return false;
+  if (!item.size) return true;
   const size = productSize(p);
   if (!size || size.unit !== item.size.unit) return false;
   const tolerance = 0.005; // rounding, e.g. 0.9 L written as 900ml
@@ -148,6 +153,8 @@ export function matchesItem(item: BasketItem, p: Product): boolean {
 
 export interface BasketLine {
   item: Pick<BasketItem, "id" | "label">;
+  /** Units bought (prices in totals are multiplied by it). */
+  qty: number;
   /** Cheapest matching product, or undefined when no store has it. */
   product?: Product;
   /** How many matching products were compared, across all stores. */
@@ -160,7 +167,7 @@ export interface StoreBasket {
   storeName: string;
   /** Cheapest matching product of each item in this store (null when the store doesn't have it). */
   products: (Product | null)[];
-  /** Sum of the items this store has. */
+  /** Sum of the items this store has (price × quantity). */
   total: number;
   found: number;
   /** Whether the store has every item of the basket. */
@@ -176,7 +183,7 @@ export interface StoreBasket {
 export interface BasketResult {
   /** Combined basket: each item from the store where it is cheapest. */
   lines: BasketLine[];
-  /** Sum of the cheapest prices of the items that were found. */
+  /** Sum of the cheapest prices (× quantity) of the items that were found. */
   total: number;
   found: number;
   /** The basket in each store, cheapest complete store first. */
@@ -198,7 +205,7 @@ const cheapest = (products: Product[]) =>
 /** Picks the cheapest matching product for an item from all the stores' results. */
 export function pickCheapest(item: BasketItem, products: Product[]): BasketLine {
   const matches = products.filter((p) => matchesItem(item, p));
-  return { item: { id: item.id, label: item.label }, product: cheapest(matches), compared: matches.length };
+  return { item: { id: item.id, label: item.label }, qty: item.qty ?? 1, product: cheapest(matches), compared: matches.length };
 }
 
 export interface StoreInfo {
@@ -221,6 +228,7 @@ export function buildBasket(
   const matchesPerItem = items.map((item, i) => productsPerItem[i].filter((p) => matchesItem(item, p)));
   const lines: BasketLine[] = items.map((item, i) => ({
     item: { id: item.id, label: item.label },
+    qty: item.qty ?? 1,
     product: cheapest(matchesPerItem[i]),
     compared: matchesPerItem[i].length,
   }));
@@ -228,8 +236,8 @@ export function buildBasket(
   const storeBaskets: StoreBasket[] = stores.map((s) => {
     const products = matchesPerItem.map((matches) => cheapest(matches.filter((p) => p.store === s.id)) ?? null);
     const has = products.map((p) => p !== null);
-    const total = round2(products.reduce((sum, p) => sum + (p?.price ?? 0), 0));
-    const combinedSameItems = round2(lines.reduce((sum, l, i) => sum + (has[i] ? l.product!.price : 0), 0));
+    const total = round2(products.reduce((sum, p, i) => sum + (p ? p.price * lines[i].qty : 0), 0));
+    const combinedSameItems = round2(lines.reduce((sum, l, i) => sum + (has[i] ? l.product!.price * l.qty : 0), 0));
     const found = has.filter(Boolean).length;
     return {
       store: s.id,
@@ -248,7 +256,7 @@ export function buildBasket(
   storeBaskets.sort((a, b) => Number(b.complete) - Number(a.complete) || b.found - a.found || a.total - b.total);
 
   const best = storeBaskets.find((s) => s.complete && !s.unavailable);
-  const total = round2(lines.reduce((sum, l) => sum + (l.product?.price ?? 0), 0));
+  const total = round2(lines.reduce((sum, l) => sum + (l.product ? l.product.price * l.qty : 0), 0));
   return {
     lines,
     total,

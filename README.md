@@ -19,6 +19,8 @@ npm test         # parser tests against saved store responses
 
 API: `GET /api/search?q=leite` returns `{ query, results: [{ store, storeName, products, error? }] }`.
 `GET /api/basket` returns the **Cabaz Básico** comparison: `{ lines, total, found, stores, bestSingleStore?, savingVsBestSingle?, unavailableStores, generatedAt }`.
+`POST /api/list` with `{ items: [{ query, size?: { amount, unit: "kg" | "L" }, qty }] }` (up to 30) prices the
+user's list and returns the same comparison.
 
 ## Cabaz Básico
 
@@ -37,6 +39,19 @@ buying it all in one supermarket with combining them (each item where it is chea
 - Lidl is left out: online it only has its weekly leaflet offers, not a catalogue.
 - The result is cached for 30 minutes (not when a store failed), and concurrent requests share one build.
 
+## A minha lista
+
+The user builds their own list and compares it like the Cabaz Básico:
+
+- Products are added by searching inside the "A minha lista" panel, or with the **Adicionar** button on any
+  search result. The list (with quantities) is kept in the browser's `localStorage`.
+- Each entry is **the searched words + the pack size of the picked product** ("Azeite gallo · 750 ml").
+  Every store is searched for those words (in the product name or brand) and its cheapest product in that
+  size is used, so stores are compared on the same product. Products without a size match any size.
+  More specific words give closer matches (e.g. "azeite gallo virgem extra").
+- Totals multiply each price by its quantity; the savings and best single store work as in the Cabaz Básico.
+  Lidl is left out here too (leaflet offers only).
+
 ## How it works
 
 Continente, Pingo Doce and Auchan run on Salesforce Commerce Cloud, which exposes a `Search-UpdateGrid` endpoint returning product tiles as HTML. Lidl has a JSON search API.
@@ -49,11 +64,14 @@ src/lib/search.ts               parallel search, 10 s timeout per store, per-sto
 src/lib/relevance.ts            filters out results that do not contain every searched word
 src/lib/parse.ts                price / unit price / pack size parsing
 src/lib/basket.ts               cabaz básico items, matching and the per-store comparison
-src/lib/basket-search.ts        searches the basket items in every store (cached)
+src/lib/basket-search.ts        searches items in every store (priceItems); caches the cabaz básico
+src/lib/list.ts                 "A minha lista" request validation, labels and keys
 src/app/api/search/route.ts     API route
 src/app/api/basket/route.ts     basket API route
+src/app/api/list/route.ts       list API route
 src/components/SearchApp.tsx    search UI
 src/components/BasketPanel.tsx  cabaz básico panel
+src/components/ListPanel.tsx    "A minha lista" panel; Comparison.tsx is shared by both panels
 test/fixtures/                  real store responses used by the tests
 ```
 

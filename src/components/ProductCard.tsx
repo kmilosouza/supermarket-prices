@@ -2,6 +2,7 @@ import { discountPercent } from "@/lib/deals";
 import { isFullMatch } from "@/lib/relevance";
 import type { Product } from "@/lib/types";
 import { CalendarIcon, ExternalIcon } from "./icons";
+import { AddButton } from "./ListPanel";
 import { eur, STORE_STYLE } from "./stores";
 
 export type Highlight = "cheapest" | "bestUnit";
@@ -11,7 +12,19 @@ const HIGHLIGHT_LABEL: Record<Highlight, string> = {
   bestUnit: "Melhor €/kg·L",
 };
 
-export function ProductCard({ p, highlights = [] }: { p: Product; highlights?: Highlight[] }) {
+export function ProductCard({
+  p,
+  highlights = [],
+  inList = false,
+  onAdd,
+}: {
+  p: Product;
+  highlights?: Highlight[];
+  /** Whether this product is already in "A minha lista". */
+  inList?: boolean;
+  /** Adds it to the list; omitted when the list is full. */
+  onAdd?: () => void;
+}) {
   const store = STORE_STYLE[p.store];
   const partial = !isFullMatch(p.relevance);
   const discount = discountPercent(p);
@@ -99,6 +112,10 @@ export function ProductCard({ p, highlights = [] }: { p: Product; highlights?: H
           <ExternalIcon className="h-3.5 w-3.5" />
         </div>
       </a>
+      {/* Outside the link: a button can't be nested in <a>. */}
+      <div className="flex justify-end border-t border-stone-100 px-3 py-2 dark:border-stone-800">
+        <AddButton inList={inList} disabled={!onAdd} onClick={() => onAdd?.()} />
+      </div>
     </li>
   );
 }
