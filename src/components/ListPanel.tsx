@@ -7,7 +7,7 @@ import { MAX_LIST_ITEMS, MAX_QTY } from "@/lib/list";
 import { isFullMatch } from "@/lib/relevance";
 import type { Product, SearchResponse } from "@/lib/types";
 import { Alert, ComparisonSkeleton, ComparisonView, SidePanel } from "./Comparison";
-import { CheckIcon, ListIcon, MinusIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
+import { CheckIcon, CloseIcon, ListIcon, MinusIcon, PlusIcon, SearchIcon, TrashIcon } from "./icons";
 import { entryKey, mainKey, toRequest, useShoppingList, type ListEntry } from "./shopping-list";
 import { eur, STORE_STYLE } from "./stores";
 
@@ -301,6 +301,18 @@ export function AddButton({ inList, disabled, onClick, compact }: { inList: bool
 
 /** The list itself: quantity and removal of each product. */
 function ListEditor({ list }: { list: ShoppingList }) {
+  // What "Limpar lista" removed, so it can be undone.
+  const [cleared, setCleared] = useState<ListEntry[] | null>(null);
+
+  function clear() {
+    setCleared(list.clear());
+  }
+
+  function undo() {
+    if (cleared) list.restore(cleared);
+    setCleared(null);
+  }
+
   return (
     <section className="mt-8">
       <div className="flex items-center justify-between">
@@ -308,11 +320,31 @@ function ListEditor({ list }: { list: ShoppingList }) {
           A sua lista {list.items.length > 0 && <span className="text-stone-400">({list.items.length})</span>}
         </h3>
         {list.items.length > 0 && (
-          <button onClick={list.clear} className="text-xs font-medium text-stone-500 hover:text-red-700">
+          <button
+            onClick={clear}
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-700 ring-1 ring-red-200 transition hover:bg-red-50 dark:text-red-300 dark:ring-red-900 dark:hover:bg-red-950"
+          >
+            <TrashIcon className="h-3.5 w-3.5" />
             Limpar lista
           </button>
         )}
       </div>
+
+      {cleared && cleared.length > 0 && (
+        <div role="status" className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-stone-900 px-4 py-2.5 text-sm text-white dark:bg-stone-700">
+          <span>
+            Lista limpa: {cleared.length} {cleared.length === 1 ? "produto removido" : "produtos removidos"}.
+          </span>
+          <span className="flex items-center gap-3">
+            <button onClick={undo} className="font-semibold text-emerald-300 hover:text-emerald-200">
+              Desfazer
+            </button>
+            <button onClick={() => setCleared(null)} aria-label="Fechar aviso" className="text-white/60 hover:text-white">
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </span>
+        </div>
+      )}
 
       {list.items.length === 0 ? (
         <p className="mt-2 rounded-2xl border-2 border-dashed border-stone-200 px-4 py-8 text-center text-sm text-stone-500 dark:border-stone-800">

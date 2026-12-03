@@ -113,10 +113,26 @@ export function useShoppingList() {
     remove(key: string) {
       write(read().filter((e) => e.key !== key));
     },
-    clear() {
+    /** Empties the list and returns what was in it (for "Desfazer"). */
+    clear(): ListEntry[] {
+      const removed = read();
       write([]);
+      return removed;
+    },
+    /** Puts back entries removed by clear(), keeping anything added since then. */
+    restore(entries: ListEntry[]) {
+      write(mergeRestored(read(), entries));
     },
   };
+}
+
+/**
+ * Undo of "Limpar lista": the removed entries come back first; anything added since the list was
+ * cleared is kept (an entry in both keeps its newer quantity). Never more than MAX_LIST_ITEMS.
+ */
+export function mergeRestored(current: ListEntry[], removed: ListEntry[]): ListEntry[] {
+  const keys = new Set(current.map((e) => e.key));
+  return [...removed.filter((e) => !keys.has(e.key)), ...current].slice(0, MAX_LIST_ITEMS);
 }
 
 /** Request body for /api/list. */
