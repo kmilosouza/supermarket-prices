@@ -18,6 +18,24 @@ npm test         # parser tests against saved store responses
 ```
 
 API: `GET /api/search?q=leite` returns `{ query, results: [{ store, storeName, products, error? }] }`.
+`GET /api/basket` returns the **Cabaz Básico** comparison: `{ lines, total, found, stores, bestSingleStore?, savingVsBestSingle?, unavailableStores, generatedAt }`.
+
+## Cabaz Básico
+
+The "Cabaz Básico" button prices 12 staples (leite UHT meio-gordo 1 L, arroz agulha 1 kg, esparguete
+500 g, azeite virgem extra 75 cl, óleo 1 L, açúcar branco 1 kg, farinha de trigo 1 kg, atum em óleo,
+café moído 250 g, manteiga 250 g, bolacha Maria 200 g, sal grosso 1 kg) in every store, and compares
+buying it all in one supermarket with combining them (each item where it is cheapest).
+
+- Each item (`src/lib/basket.ts`) has required words, excluded variants (integral, bio, descafeinado…)
+  and an accepted pack size, read from the store's quantity field ("emb. 1 kg", "1 L"), else the name
+  or URL. Multipacks ("emb. 6 x 1 lt") count as the whole pack, so they are not compared with 1 L.
+- Tuna accepts ~110–120 g cans or 72–85 g drained weight, because Pingo Doce lists the drained weight.
+- **Fair comparison**: each store is compared with the combined price of the *same items* it has
+  (`extra`), so a store missing items does not look cheaper. The cheapest store with every item is
+  the "best single store"; `savingVsBestSingle` is how much combining saves compared with it.
+- Lidl is left out: online it only has its weekly leaflet offers, not a catalogue.
+- The result is cached for 30 minutes (not when a store failed), and concurrent requests share one build.
 
 ## How it works
 
@@ -30,8 +48,12 @@ src/lib/stores/index.ts         store registry (add new supermarkets here)
 src/lib/search.ts               parallel search, 10 s timeout per store, per-store in-memory cache (10 min)
 src/lib/relevance.ts            filters out results that do not contain every searched word
 src/lib/parse.ts                price / unit price / pack size parsing
+src/lib/basket.ts               cabaz básico items, matching and the per-store comparison
+src/lib/basket-search.ts        searches the basket items in every store (cached)
 src/app/api/search/route.ts     API route
+src/app/api/basket/route.ts     basket API route
 src/components/SearchApp.tsx    search UI
+src/components/BasketPanel.tsx  cabaz básico panel
 test/fixtures/                  real store responses used by the tests
 ```
 

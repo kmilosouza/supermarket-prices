@@ -5,7 +5,8 @@ import { findDeals } from "@/lib/deals";
 import { isFullMatch } from "@/lib/relevance";
 import { DEFAULT_DIR, sortProducts, type SortDir, type SortKey } from "@/lib/sort";
 import type { Product, SearchResponse, StoreId } from "@/lib/types";
-import { AlertIcon, ArrowDownIcon, ArrowUpIcon, BasketIcon, ScaleIcon, SearchIcon, TagIcon } from "./icons";
+import { BasketPanel, useBasket } from "./BasketPanel";
+import { AlertIcon, ArrowDownIcon, ArrowUpIcon, BasketIcon, ListIcon, ScaleIcon, SearchIcon, TagIcon } from "./icons";
 import { ProductCard, ProductCardSkeleton, type Highlight } from "./ProductCard";
 import { SearchForm } from "./SearchForm";
 import { APP_NAME, eur, STORE_ORDER, STORE_STYLE } from "./stores";
@@ -28,6 +29,13 @@ export default function SearchApp() {
   const [dir, setDir] = useState<SortDir>(DEFAULT_DIR.relevance);
   const [showPartial, setShowPartial] = useState(false);
   const [hidden, setHidden] = useState<Set<StoreId>>(new Set());
+  const [basketOpen, setBasketOpen] = useState(false);
+  const basket = useBasket();
+
+  function openBasket() {
+    basket.load();
+    setBasketOpen(true);
+  }
 
   async function runSearch(raw: string) {
     const q = raw.trim();
@@ -99,12 +107,22 @@ export default function SearchApp() {
               <SearchForm value={query} onChange={setQuery} onSubmit={() => runSearch(query)} loading={loading} />
             </div>
           )}
+          <button
+            onClick={openBasket}
+            className="ml-auto flex shrink-0 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900"
+          >
+            <ListIcon className="h-4 w-4" />
+            <span className="hidden sm:inline">Cabaz Básico</span>
+            <span className="sm:hidden">Cabaz</span>
+          </button>
         </div>
       </header>
 
+      <BasketPanel open={basketOpen} onClose={() => setBasketOpen(false)} basket={basket} />
+
       <main className="flex-1">
         {showHero ? (
-          <Hero query={query} setQuery={setQuery} onSearch={runSearch} loading={loading} error={error} />
+          <Hero query={query} setQuery={setQuery} onSearch={runSearch} loading={loading} error={error} onOpenBasket={openBasket} />
         ) : (
           <div className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
             {/* Title + best deals */}
@@ -278,12 +296,14 @@ function Hero({
   onSearch,
   loading,
   error,
+  onOpenBasket,
 }: {
   query: string;
   setQuery: (q: string) => void;
   onSearch: (q: string) => void;
   loading: boolean;
   error: string | null;
+  onOpenBasket: () => void;
 }) {
   return (
     <section className="relative overflow-hidden">
@@ -316,6 +336,24 @@ function Hero({
             </button>
           ))}
         </div>
+
+        <button
+          onClick={onOpenBasket}
+          className="group mt-10 flex w-full max-w-xl items-center gap-4 rounded-2xl border border-emerald-200 bg-white/90 p-4 text-left shadow-sm transition hover:border-emerald-400 hover:shadow-md dark:border-emerald-900 dark:bg-stone-900/90 dark:hover:border-emerald-700"
+        >
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <ListIcon className="h-6 w-6" />
+          </span>
+          <span className="flex-1">
+            <span className="block font-semibold">Cabaz Básico</span>
+            <span className="block text-sm text-stone-500 dark:text-stone-400">
+              12 produtos essenciais: quanto custam em cada supermercado e quanto poupa a combinar
+            </span>
+          </span>
+          <span className="text-emerald-600 transition group-hover:translate-x-1" aria-hidden="true">
+            →
+          </span>
+        </button>
 
         <div className="mt-14 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 text-sm text-stone-500">
           <span>Pesquisamos em</span>
