@@ -170,7 +170,7 @@ export interface StoreBasket {
   /** Sum of the items this store has (price × quantity). */
   total: number;
   found: number;
-  /** Whether the store has every item of the basket. */
+  /** Whether the store has every item that can be bought somewhere (items found nowhere are ignored). */
   complete: boolean;
   /** The store could not be searched for at least one item, so its basket may be incomplete. */
   unavailable: boolean;
@@ -245,7 +245,8 @@ export function buildBasket(
       products,
       total,
       found,
-      complete: found === items.length,
+      // Items that no store has are left out: they can't be bought anywhere, so they don't count against a store.
+      complete: lines.every((l, i) => !l.product || has[i]),
       unavailable: s.unavailable,
       combinedSameItems,
       extra: round2(Math.max(0, total - combinedSameItems)),

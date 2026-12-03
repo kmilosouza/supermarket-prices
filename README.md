@@ -43,12 +43,18 @@ buying it all in one supermarket with combining them (each item where it is chea
 
 The user builds their own list and compares it like the Cabaz Básico:
 
-- Products are added by searching inside the "A minha lista" panel, or with the **Adicionar** button on any
-  search result. The list (with quantities) is kept in the browser's `localStorage`.
-- Each entry is **the searched words + the pack size of the picked product** ("Azeite gallo · 750 ml").
+- **Produtos principais**: 20 common products the user ticks (leite, arroz, esparguete, azeite, café,
+  iogurte, queijo flamengo, fiambre, detergente da loiça, …; `src/lib/catalog.ts`). Each has tuned matching
+  rules and a fixed pack size, like the Cabaz Básico items.
+- **Outros produtos**: anything else is found with the search in the panel, or the **Adicionar** button on any
+  search result. Search results that a main product already covers are not repeated; the panel offers to tick it.
+- **Pesquisar preços** prices the list. The list (with quantities) is kept in the browser's `localStorage`.
+- Each searched entry is **the searched words + the pack size of the picked product** ("Azeite gallo · 750 ml").
   Every store is searched for those words (in the product name or brand) and its cheapest product in that
   size is used, so stores are compared on the same product. Products without a size match any size.
   More specific words give closer matches (e.g. "azeite gallo virgem extra").
+- Products that no store sells are listed as "não encontrado" and don't stop a store from counting as
+  complete for the "best single store".
 - Totals multiply each price by its quantity; the savings and best single store work as in the Cabaz Básico.
   Lidl is left out here too (leaflet offers only).
 
@@ -66,6 +72,7 @@ src/lib/parse.ts                price / unit price / pack size parsing
 src/lib/basket.ts               cabaz básico items, matching and the per-store comparison
 src/lib/basket-search.ts        searches items in every store (priceItems); caches the cabaz básico
 src/lib/list.ts                 "A minha lista" request validation, labels and keys
+src/lib/catalog.ts              "Produtos principais" (main products the user can tick)
 src/app/api/search/route.ts     API route
 src/app/api/basket/route.ts     basket API route
 src/app/api/list/route.ts       list API route

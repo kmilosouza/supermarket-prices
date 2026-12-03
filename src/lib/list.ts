@@ -3,6 +3,7 @@
 // is compared on the same product.
 
 import type { BasketItem } from "./basket";
+import { mainProduct } from "./catalog";
 import { normalize, queryTerms } from "./relevance";
 
 export const MAX_LIST_ITEMS = 30;
@@ -10,14 +11,16 @@ export const MAX_QTY = 99;
 
 export type Size = { amount: number; unit: "kg" | "L" };
 
-/** What the client sends for each list entry. */
-export interface ListItemInput {
-  /** The search words that define the product, e.g. "leite mimosa". */
-  query: string;
-  /** Pack size of the picked product; omitted when it is unknown (e.g. sold by unit). */
-  size?: Size;
-  qty: number;
-}
+/** What the client sends for each list entry: a ticked main product, or a searched one. */
+export type ListItemInput =
+  | { /** Id of a "Produtos principais" item. */ id: string; qty: number }
+  | {
+      /** The search words that define the product, e.g. "leite mimosa". */
+      query: string;
+      /** Pack size of the picked product; omitted when it is unknown (e.g. sold by unit). */
+      size?: Size;
+      qty: number;
+    };
 
 /** "Leite mimosa · 1 L" */
 export function listLabel(query: string, size?: Size): string {
@@ -54,13 +57,24 @@ export function toBasketItems(body: unknown): BasketItem[] | { error: string } {
   if (items.length > MAX_LIST_ITEMS) return { error: `A lista pode ter no máximo ${MAX_LIST_ITEMS} produtos.` };
 
   const out: BasketItem[] = [];
+  const seen = new Set<string>();
   for (const [i, raw] of items.entries()) {
-    const { query, size, qty } = (raw ?? {}) as Partial<ListItemInput>;
+    const { id, query, size, qty } = (raw ?? {}) as { id?: unknown; query?: unknown; size?: unknown; qty?: unknown };
+    const q = Number.isInteger(qty) ? Math.min(Math.max(qty as number, 1), MAX_QTY) : 1;
+
+    if (id !== undefined) {
+      const main = typeof id === "string" ? mainProduct(id) : undefined;
+      if (!main) return { error: `Produto ${i + 1}: produto desconhecido.` };
+      if (seen.has(main.id)) continue; // ticked twice: keep the first
+      seen.add(main.id);
+      out.push({ ...main, qty: q });
+      continue;
+    }
+
     if (typeof query !== "string" || query.trim().length < 2 || query.length > 100) {
       return { error: `Produto ${i + 1}: pesquisa inválida.` };
     }
     if (size !== undefined && !isSize(size)) return { error: `Produto ${i + 1}: tamanho inválido.` };
-    const q = Number.isInteger(qty) ? Math.min(Math.max(qty as number, 1), MAX_QTY) : 1;
     out.push({
       id: `item-${i}`,
       label: listLabel(query, size),

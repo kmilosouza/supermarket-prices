@@ -157,10 +157,20 @@ describe("buildBasket: comparing stores", () => {
     expect(r2.unavailableStores).toEqual(["Continente"]);
   });
 
-  it("has no best single store when none has every item", () => {
+  it("ignores items that no store has when picking the best single store", () => {
+    // Nobody sells azeite: Continente still has everything that can be bought.
     const r3 = buildBasket(items, [productsPerItem[0], [], productsPerItem[2]], stores);
     expect(r3.found).toBe(2);
-    expect(r3.bestSingleStore).toBeUndefined();
-    expect(r3.savingVsBestSingle).toBeUndefined();
+    expect(r3.bestSingleStore).toBe("pingodoce"); // 1.09 + 0.29 beats 1.15 + 0.35
+    expect(r3.savingVsBestSingle).toBe(0.04); // vs 1.09 + 0.25
+  });
+
+  it("has no best single store when none has every item", () => {
+    const arroz = productsPerItem[0].filter((x) => x.store !== "pingodoce");
+    const azeite = productsPerItem[1].filter((x) => x.store !== "continente");
+    const r4 = buildBasket(items, [arroz, azeite, productsPerItem[2]], stores);
+    expect(r4.found).toBe(3);
+    expect(r4.bestSingleStore).toBeUndefined();
+    expect(r4.savingVsBestSingle).toBeUndefined();
   });
 });

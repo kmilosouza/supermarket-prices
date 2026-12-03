@@ -225,7 +225,7 @@ function StoreCard({ s, isBest, totalItems, missing }: { s: StoreBasket; isBest:
 }
 
 function missingItems(data: BasketResult, s: StoreBasket): string[] {
-  return data.lines.filter((_, i) => !s.products[i]).map((l) => l.item.label);
+  return data.lines.filter((l, i) => l.product && !s.products[i]).map((l) => l.item.label); // items no store has are not "missing"
 }
 
 /** Item × store price matrix; the cheapest price of each row is highlighted. */

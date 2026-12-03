@@ -4,18 +4,20 @@
 // (no effect-driven state, and the server render always sees an empty list).
 
 import { useSyncExternalStore } from "react";
-import { productSize } from "@/lib/basket";
+import { productSize, type BasketItem } from "@/lib/basket";
 import { listKey, listLabel, MAX_LIST_ITEMS, MAX_QTY, type ListItemInput, type Size } from "@/lib/list";
 import type { Product, StoreId } from "@/lib/types";
 
 export interface ListEntry {
   key: string;
+  /** Set for a ticked "Produtos principais" item (matched with its own rules). */
+  mainId?: string;
   query: string;
   label: string;
   size?: Size;
   qty: number;
-  /** The product the user picked, shown as an example. */
-  example: { name: string; store: StoreId; price: number; imageUrl?: string };
+  /** The product the user picked in a search, shown as an example. */
+  example?: { name: string; store: StoreId; price: number; imageUrl?: string };
 }
 
 const STORAGE_KEY = "minha-lista:v1";
@@ -64,6 +66,9 @@ function sizeOf(p: Product): Size | undefined {
   return s && (s.unit === "kg" || s.unit === "L") ? { amount: s.amount, unit: s.unit } : undefined;
 }
 
+/** Key of a ticked main product. */
+export const mainKey = (id: string) => `main:${id}`;
+
 /** Key a product would have in the list when added from a search for `query`. */
 export const entryKey = (query: string, p: Product) => listKey(query, sizeOf(p));
 
@@ -94,6 +99,14 @@ export function useShoppingList() {
         },
       ]);
     },
+    /** Ticks or unticks a "Produtos principais" item. */
+    toggleMain(item: BasketItem) {
+      const key = mainKey(item.id);
+      const current = read();
+      if (current.some((e) => e.key === key)) return write(current.filter((e) => e.key !== key));
+      if (current.length >= MAX_LIST_ITEMS) return;
+      write([...current, { key, mainId: item.id, query: item.query, label: item.label, qty: 1 }]);
+    },
     setQty(key: string, qty: number) {
       write(read().map((e) => (e.key === key ? { ...e, qty: Math.min(Math.max(qty, 1), MAX_QTY) } : e)));
     },
@@ -108,5 +121,5 @@ export function useShoppingList() {
 
 /** Request body for /api/list. */
 export const toRequest = (items: ListEntry[]): { items: ListItemInput[] } => ({
-  items: items.map(({ query, size, qty }) => ({ query, size, qty })),
+  items: items.map(({ mainId, query, size, qty }) => (mainId ? { id: mainId, qty } : { query, size, qty })),
 });
