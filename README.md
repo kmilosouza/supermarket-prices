@@ -99,6 +99,8 @@ When a store doesn't show a unit price, it is derived from the pack size or prod
   retried after the cooldown.
 - In testing, Lidl's protection tolerated `curl` but blocked Node's `fetch` after about one request
   for several minutes, so in practice the Lidl list is often only partially downloaded.
+- Store icons in `public/stores/` are each store's own favicon, downloaded from its website
+  (`src/components/StoreLogo.tsx`). They are the stores' trademarks, used only to identify them.
 - Check each store's terms of use before deploying publicly, and keep request volume low
   (the cache helps with that).
 

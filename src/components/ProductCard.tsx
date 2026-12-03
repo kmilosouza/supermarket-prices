@@ -4,6 +4,7 @@ import type { Product } from "@/lib/types";
 import { CalendarIcon, ExternalIcon } from "./icons";
 import { AddButton } from "./ListPanel";
 import { eur, STORE_STYLE } from "./stores";
+import { StoreLogo } from "./StoreLogo";
 
 export type Highlight = "cheapest" | "bestUnit";
 
@@ -57,7 +58,10 @@ export function ProductCard({
           ) : (
             <span className="text-xs text-stone-400">sem imagem</span>
           )}
-          <span className={`absolute left-3 top-3 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shadow-sm ${store.badge}`}>
+          <span
+            className={`absolute left-3 top-3 flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2.5 text-[11px] font-semibold shadow-sm ${store.badge}`}
+          >
+            <StoreLogo store={p.store} size="xs" className="rounded-full" />
             {store.label}
           </span>
           {discount && (

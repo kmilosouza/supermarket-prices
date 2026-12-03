@@ -12,6 +12,7 @@ import { AlertIcon, ArrowDownIcon, ArrowUpIcon, BasketIcon, CheckIcon, ListIcon,
 import { ProductCard, ProductCardSkeleton, type Highlight } from "./ProductCard";
 import { SearchForm } from "./SearchForm";
 import { APP_NAME, eur, STORE_ORDER, STORE_STYLE } from "./stores";
+import { StoreLogo } from "./StoreLogo";
 
 const SUGGESTIONS = ["leite meio gordo", "azeite", "arroz agulha", "café", "atum", "bacalhau", "iogurte grego", "ovos"];
 
@@ -200,7 +201,7 @@ export default function SearchApp() {
                               : "border-stone-200 bg-white text-stone-800 shadow-sm hover:border-stone-300 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-100"
                           }`}
                         >
-                          <span className={`h-2.5 w-2.5 rounded-full ${off ? "bg-stone-300 dark:bg-stone-700" : style.dot}`} />
+                          <StoreLogo store={r.store} size="xs" className={off ? "opacity-40 grayscale" : ""} />
                           <span className={off ? "line-through" : ""}>{style.label}</span>
                           {r.error ? (
                             <AlertIcon className="h-4 w-4 text-amber-500" />
@@ -404,7 +405,7 @@ function Hero({
           <span>Pesquisamos em</span>
           {STORE_ORDER.map((id) => (
             <span key={id} className="flex items-center gap-2 font-medium text-stone-700 dark:text-stone-300">
-              <span className={`h-2.5 w-2.5 rounded-full ${STORE_STYLE[id].dot}`} />
+              <StoreLogo store={id} size="md" />
               {STORE_STYLE[id].label}
             </span>
           ))}

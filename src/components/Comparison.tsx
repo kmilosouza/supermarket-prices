@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { BasketResult, StoreBasket } from "@/lib/basket";
 import { AlertIcon, CloseIcon, ExternalIcon, TagIcon } from "./icons";
 import { eur, STORE_STYLE } from "./stores";
+import { StoreLogo } from "./StoreLogo";
 
 type Tab = "compare" | "list";
 
@@ -195,7 +196,10 @@ function StoreCard({ s, isBest, totalItems, missing }: { s: StoreBasket; isBest:
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${style.badge}`}>{s.storeName}</span>
+        <span className={`flex items-center gap-1.5 rounded-md py-0.5 pl-0.5 pr-2 text-xs font-semibold ${style.badge}`}>
+          <StoreLogo store={s.store} size="xs" />
+          {s.storeName}
+        </span>
         {isBest && (
           <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Melhor loja única</span>
         )}
@@ -242,7 +246,7 @@ function CompareTable({ data }: { data: BasketResult }) {
             {stores.map((s) => (
               <th key={s.store} scope="col" className="px-3 py-3 text-right font-semibold">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className={`h-2 w-2 rounded-full ${STORE_STYLE[s.store].dot}`} />
+                  <StoreLogo store={s.store} size="xs" />
                   {s.storeName}
                 </span>
               </th>
@@ -334,6 +338,7 @@ function CheapestList({ data }: { data: BasketResult }) {
                     {p.name}
                   </p>
                   <p className="mt-1 flex items-center gap-1.5">
+                    <StoreLogo store={p.store} size="xs" />
                     <span className={`rounded px-1.5 py-px text-[10px] font-semibold ${STORE_STYLE[p.store].badge}`}>
                       {STORE_STYLE[p.store].label}
                     </span>
