@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { isFullMatch } from "@/lib/relevance";
+import { DEFAULT_DIR, sortProducts, type SortDir, type SortKey } from "@/lib/sort";
 import type { Product, SearchResponse, StoreId } from "@/lib/types";
 
 const STORE_STYLE: Record<StoreId, { label: string; badge: string }> = {
@@ -11,8 +12,6 @@ const STORE_STYLE: Record<StoreId, { label: string; badge: string }> = {
   lidl: { label: "Lidl", badge: "bg-blue-700 text-yellow-300" },
 };
 
-type SortKey = "relevance" | "price" | "unit" | "store";
-
 const eur = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
 
 export default function SearchApp() {
@@ -21,6 +20,7 @@ export default function SearchApp() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<SortKey>("relevance");
+  const [dir, setDir] = useState<SortDir>(DEFAULT_DIR.relevance);
   const [showPartial, setShowPartial] = useState(false);
   const [hidden, setHidden] = useState<Set<StoreId>>(new Set());
 
@@ -53,17 +53,8 @@ export default function SearchApp() {
     const all = data.results
       .flatMap((r) => r.products)
       .filter((p) => !hidden.has(p.store) && (showPartial || isFullMatch(p.relevance)));
-    const unitVal = (p: Product) => p.unitPrice?.value ?? Number.POSITIVE_INFINITY;
-    return all.sort((a, b) =>
-      sort === "relevance"
-        ? b.relevance - a.relevance || a.price - b.price
-        : sort === "price"
-        ? a.price - b.price
-        : sort === "unit"
-          ? (a.unitPrice?.unit ?? "~").localeCompare(b.unitPrice?.unit ?? "~") || unitVal(a) - unitVal(b)
-          : a.store.localeCompare(b.store) || a.price - b.price,
-    );
-  }, [data, sort, hidden, showPartial]);
+    return sortProducts(all, sort, dir);
+  }, [data, sort, dir, hidden, showPartial]);
 
   function toggleStore(id: StoreId) {
     setHidden((prev) => {
@@ -126,7 +117,11 @@ export default function SearchApp() {
               Ordenar por
               <select
                 value={sort}
-                onChange={(e) => setSort(e.target.value as SortKey)}
+                onChange={(e) => {
+                  const key = e.target.value as SortKey;
+                  setSort(key);
+                  setDir(DEFAULT_DIR[key]);
+                }}
                 className="rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700"
               >
                 <option value="relevance">Relevância</option>
@@ -135,6 +130,15 @@ export default function SearchApp() {
                 <option value="store">Supermercado</option>
               </select>
             </label>
+            <button
+              type="button"
+              onClick={() => setDir((d) => (d === "asc" ? "desc" : "asc"))}
+              aria-label={`Ordem ${dir === "asc" ? "crescente" : "decrescente"}. Clique para inverter.`}
+              title="Inverter ordem"
+              className="rounded-md border border-neutral-300 px-2 py-1 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900"
+            >
+              {dir === "asc" ? "↑ Crescente" : "↓ Decrescente"}
+            </button>
           </div>
 
           {data.results
