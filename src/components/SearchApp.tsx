@@ -113,12 +113,12 @@ export default function SearchApp() {
                   key={r.store}
                   onClick={() => toggleStore(r.store)}
                   aria-pressed={!off}
-                  title={r.error ? `Erro: ${r.error}` : undefined}
+                  title={r.error}
                   className={`rounded-full px-3 py-1 text-sm font-medium transition ${
                     off ? "bg-neutral-200 text-neutral-500 line-through dark:bg-neutral-800" : style.badge
                   }`}
                 >
-                  {style.label} · {r.error ? "erro" : r.products.filter((p) => isFullMatch(p.relevance)).length}
+                  {style.label} · {r.error ? "indisponível" : r.products.filter((p) => isFullMatch(p.relevance)).length}
                 </button>
               );
             })}
@@ -136,6 +136,14 @@ export default function SearchApp() {
               </select>
             </label>
           </div>
+
+          {data.results
+            .filter((r) => r.error)
+            .map((r) => (
+              <p key={r.store} className="mb-3 text-sm text-amber-700 dark:text-amber-400">
+                {r.storeName} indisponível de momento: {r.error}
+              </p>
+            ))}
 
           {products.length === 0 ? (
             <p className="text-neutral-500">

@@ -18,6 +18,6 @@ export async function fetchSearchGrid(
     signal,
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`o site respondeu com erro (HTTP ${res.status}).`);
   return res.text();
 }

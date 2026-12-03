@@ -8,7 +8,7 @@ export interface StoreAdapter {
   id: StoreId;
   name: string;
   search: (query: string, signal?: AbortSignal) => Promise<ParsedProduct[]>;
-  /** How long successful results are cached. Defaults to 10 minutes. */
+  /** How long successful results are cached; 0 disables caching. Defaults to 10 minutes. */
   cacheTtlMs?: number;
 }
 
@@ -17,6 +17,6 @@ export const STORES: StoreAdapter[] = [
   { id: "continente", name: "Continente", search: searchContinente },
   { id: "pingodoce", name: "Pingo Doce", search: searchPingoDoce },
   { id: "auchan", name: "Auchan", search: searchAuchan },
-  // Leaflet offers change weekly, and Lidl's bot protection reacts to request volume.
-  { id: "lidl", name: "Lidl", search: searchLidl, cacheTtlMs: 6 * 60 * 60 * 1000 },
+  // Searches a locally held copy of Lidl's offers (see lidl.ts), so no extra caching needed.
+  { id: "lidl", name: "Lidl", search: searchLidl, cacheTtlMs: 0 },
 ];

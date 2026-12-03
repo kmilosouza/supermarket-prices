@@ -20,8 +20,11 @@ async function searchStore(store: StoreAdapter, query: string): Promise<ParsedPr
   if (hit && hit.expires > Date.now()) return hit.products;
 
   const products = (await store.search(query, AbortSignal.timeout(TIMEOUT_MS))).map(withUnitPrice);
-  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
-  cache.set(key, { expires: Date.now() + (store.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS), products });
+  const ttl = store.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS;
+  if (ttl > 0) {
+    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value!);
+    cache.set(key, { expires: Date.now() + ttl, products });
+  }
   return products;
 }
 
@@ -38,7 +41,11 @@ export async function searchAllStores(rawQuery: string): Promise<SearchResponse>
         return { store: store.id, storeName: store.name, products };
       } catch (err) {
         const message =
-          err instanceof Error && err.name === "TimeoutError" ? "Timed out" : err instanceof Error ? err.message : "Failed";
+          err instanceof Error && err.name === "TimeoutError"
+            ? "o site não respondeu a tempo."
+            : err instanceof Error
+              ? err.message
+              : "erro desconhecido.";
         console.error(`[search] ${store.id} failed for "${query}":`, message);
         return { store: store.id, storeName: store.name, products: [], error: message };
       }
